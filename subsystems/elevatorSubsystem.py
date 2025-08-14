@@ -14,6 +14,7 @@ class ElevatorSubsystem(Subsystem):
         CURRENT_LIMIT_THRESHOLD = 40
 
         self.pid_controller = wpimath.controller.PIDController(0.025, 0.001, 0.0)
+        
         self.slewLimit = 0.1
         self.last_output = 0
         

@@ -5,10 +5,12 @@ import wpimath
 class CarriageSubsystem(Subsystem):
     def __init__(self):
         SPARK_ID = 20
-        CURRENT_LIMIT_THRESHOLD = 15
+        CURRENT_LIMIT_THRESHOLD = 10
 
         self.motor = rev.SparkMax(SPARK_ID, rev.SparkMax.MotorType.kBrushless)
+
         self.pid_controller = wpimath.controller.PIDController(5.7, 1.0, 0.0)
+
         self.slewLimit = 0.1
         self.last_output = 0
 
@@ -26,7 +28,6 @@ class CarriageSubsystem(Subsystem):
         self.motor.set(.3)
 
     def stop(self):
-        print("HERE")
         self.motor.set(0)
         self.desiredAngle = self.encoder.getPosition()
 

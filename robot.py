@@ -1,3 +1,4 @@
+import wpimath.geometry
 from subsystems.armSubsystem import ArmSubsystem
 from subsystems.driveSubsystem import DriveSubsystem
 from subsystems.intakeSubsystem import IntakeSubsystem
@@ -15,6 +16,8 @@ import rev
 import wpimath.filter            # REV library
 import time
 import playingwithfusion
+
+
 
 
 class Robot(wpilib.TimedRobot):
@@ -79,8 +82,17 @@ class Robot(wpilib.TimedRobot):
         # self.intakeCurrentRaisedSticky = False
 
         self.analog_channel = wpilib.AnalogInput(0)
+        self.poseHistory = ""
+        self.speedHistory = ""
+        self.ticker = 0
+        self.printvar = 0
+
+
 
     def autonomousInit(self):
+        self.intake.intakeConfig = rev.SparkMaxConfig().smartCurrentLimit(33).inverted(True)
+
+        self.trigger = 0
         self.autoHeight = self.elevatorPositionAutoCoral
         self.autoDistance = 350
     
@@ -93,10 +105,10 @@ class Robot(wpilib.TimedRobot):
         self.drive.filter = SlewRateLimiter(1)
 
 
-        self.drive.autoStart()
+        self.drive.autoStart(2)
 
         while self.distanceSensor.get_proximity() > 400:
-            self.drive.arcadeDriveNoSlew(-.4, 0)
+            self.drive.arcadeDriveNoSlew(-.3, 0)
 
         self.drive.stop()
         
@@ -106,13 +118,31 @@ class Robot(wpilib.TimedRobot):
         self.drive.stop()
             
     def autonomousPeriodic(self):
+        self.ticker += 1
+        wpipose = self.drive.getPose()
+        pose = {'x':wpipose.X(), 'y':wpipose.Y(), 'deg':wpipose.rotation() * 180 / 3.14159265359}
+        speed = self.drive.getRobotRelativeSpeeds()
+        if self.ticker % 10 == 0:
+            self.poseHistory += f"{pose}\n"
+            self.speedHistory += f"{speed}\n"
+        
         #use stopwatch approach
         self.carriage.autoCarriage(self.carriageAutoPosition)
 
         if self.carriage.encoder.getPosition() <= self.carriageAutoPosition + .03 and self.distanceSensor.get_proximity() < 550:
             # time.sleep(1.5)
             self.intake.outTakeAuto()
-            print("Done")
+            if self.trigger == 0:
+                self.trigger = 1
+                self.setTime = time.time()
+
+        if self.trigger == 1:
+            self.timer = time.time() - self.setTime
+            if self.timer < 1.7 and self.timer > 1:
+                self.drive.arcadeDriveNoSlew(.4,0)
+            if self.timer > 1.7:
+                self.drive.stop()
+                self.intake.stop()
 
         # 
 
@@ -123,13 +153,33 @@ class Robot(wpilib.TimedRobot):
         #         self.intake.outTakeAuto()
 
     def teleopInit(self):
+
+
+
+
+        # self.intake.intakeConfig = rev.SparkMaxConfig().smartCurrentLimit(40).inverted(True)
+
+
+        self.carriage.pid_controller = wpimath.controller.PIDController(5.7, 1.0, 0.0)
         self.elevator.encoder.setPosition(0)
         self.carriage.desiredAngle = self.carriage.encoder.getPosition()
         self.elevator.desiredPosition = 0
 
         self.drive.filter = SlewRateLimiter(2.0)
+        self.teletimer = time.time()
+        self.teletimervar = 0
 
     def teleopPeriodic(self):
+        self.ticker += 1
+        wpipose = self.drive.getPose()
+        pose = {'x':wpipose.X(), 'y':wpipose.Y(), 'deg':wpipose.rotation() * 180 / 3.14159265359}
+        speed = self.drive.getRobotRelativeSpeeds()
+        # if self.ticker % 10 == 0:
+        #     self.poseHistory += f"{pose}\n"
+        #     self.speedHistory += f"{speed}\n"
+        # if self.printvar == 0:
+        #     print(pose)
+        #     print(speed)
         """This function is called periodically during teleoperated mode."""
 
         #Makes each button switch the state
@@ -149,6 +199,22 @@ class Robot(wpilib.TimedRobot):
             self.state = self.stow
         elif self.operatorBoard.getRawButtonPressed(8):
             self.state = self.start
+        elif self.operatorBoard.getRawButtonPressed(9):
+            if self.printvar == 0:
+                self.printvar = 1
+            else:
+                self.printvar = 0
+            # print(self.poseHistory)
+            # print(self.speedHistory)
+        elif self.operatorBoard.getRawButtonPressed(10):
+            self.drive.resetPose(wpimath.geometry.Pose2d(0,0,0))
+
+        # print pose history at end of match
+        if time.time() >= self.teletimer + 119.8:
+            # if self.teletimervar == 0:
+                # print(self.poseHistory)
+                # print(self.speedHistory)
+            self.teletimervar = 1
 
         #Basic Drive command
         if self.elevator.encoder.getPosition() < 22:
@@ -189,13 +255,16 @@ class Robot(wpilib.TimedRobot):
 
         # print(self.intake.intake.getOutputCurrent())
         # print(self.intake.CURRENT_LIMIT_THRESHOLD)
-
+        # print("I AM POTATO!!!!")
         #Manual intake controls
         if self.controller.getR1ButtonPressed():
+            # self.intake.intake.set(1)
             self.intake.runIntake()
+            print("intaking")
 
         if self.controller.getL1ButtonPressed():
             self.intake.runOuttake()
+            print("bleaurgh")
         
         if self.controller.getR1ButtonReleased():
             self.intake.stop()
@@ -281,6 +350,9 @@ class Robot(wpilib.TimedRobot):
         elif self.carriage.encoder.getPosition() > .37:
             self.atUpperrHardStop = True
             self.carriage.motor.set(0)
+
+        # print("Position: ", self.elevator.encoder)
+        # print("Desired: ", self.elevator.desiredPosition)
         
 if __name__ == "__main__":
     wpilib.run(Robot)
